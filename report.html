@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IPL Project Report</title>
+<meta name="claude:search" content="The full IEEE-format report of a student machine learning project on IPL cricket data, shown exactly as its printed two-column pages stacked on a grey desk. It covers data collection, cleaning, exploratory charts, five classifiers with equations and a results table, and KMeans player-role clustering, with figures, tables and references.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the paper itself, untouched.
+   IDEA: a PDF reader: printed IEEE pages stacked on a grey desk.
+   PICTURE: the six report pages at full column width, exactly as typeset.
+   COLOUR and TYPE: neutral grey desk, white pages, shared green nav; the pages carry their own Times type.
+   LAYOUT: sticky nav, one centred column of pages up to 900px, page numbers between. */
+:root{color-scheme:light dark;--desk:light-dark(#e4e6e5,#1b1f1d);--mut:light-dark(#5b6560,#a2b0a8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--desk);font:15px/1.4 Barlow,system-ui,sans-serif;overflow-x:clip}
+nav.top{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 16px;padding:8px max(5vw,16px);background:#0b2f23;color:#fff;font:600 15px/1.2 Barlow,system-ui,sans-serif}
+nav.top a{color:#d6e4dc;text-decoration:none;display:inline-flex;align-items:center;min-height:40px;padding:0 10px;border-radius:6px}nav.top a:hover{color:#fff}nav.top a[aria-current]{background:#c8102e;color:#fff}nav.top .brand{color:#fff;padding-left:0;font-family:"Barlow Condensed",Barlow,sans-serif;font-size:19px}
+main{max-width:none;margin:0;padding:12px 0 48px;display:grid;gap:clamp(12px,2.5vw,28px)}
+.pg{display:block;width:100%;height:auto;background:#fff;box-shadow:0 1px 3px #0003,0 8px 24px #0002}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{text-align:center;color:var(--mut);padding:0 16px 32px}footer a{color:#c8102e}
+</style></head><body>
+<nav class="top"><a class="brand" href="index.html">IPL Performance · Group 14</a><span><a href="index.html">Dashboard</a><a href="report.html" aria-current="page">Report</a></span></nav>
+<main><img class="pg" src="pages/p-1.webp" width="1955" height="2530" alt="Report page 1 of 6" ><img class="pg" src="pages/p-2.webp" width="1955" height="2530" alt="Report page 2 of 6" ><img class="pg" src="pages/p-3.webp" width="1955" height="2530" alt="Report page 3 of 6" loading="lazy"><img class="pg" src="pages/p-4.webp" width="1955" height="2530" alt="Report page 4 of 6" loading="lazy"><img class="pg" src="pages/p-5.webp" width="1955" height="2530" alt="Report page 5 of 6" loading="lazy"><img class="pg" src="pages/p-6.webp" width="1955" height="2530" alt="Report page 6 of 6" loading="lazy"></main>
+<div class="sr" aria-hidden="false"><h1>Text of the report</h1><h1>Exploring Sports Performance Data for Identifying Player Statistics and Team Performance Patterns</h1>
+<div class="auth"><div>Krishna Nandan Raj<br />
+<em>Reg. No. 12501959<br />
+School of Computer Science and Engineering<br />
+Lovely Professional University<br />
+Phagwara, Punjab, India</em></div><div>Bijo Karimkuttickal Varghese<br />
+<em>Reg. No. 12501253<br />
+School of Computer Science and Engineering<br />
+Lovely Professional University<br />
+Phagwara, Punjab, India</em></div><div>Akshit Sharma<br />
+<em>Reg. No. 12523752<br />
+School of Computer Science and Engineering<br />
+Lovely Professional University<br />
+Phagwara, Punjab, India</em></div></div>
+<p><em>AI Foundations Course Project, Group 14</em></p>
+<p class="abs"><strong><em>Abstract</em>—Player and team statistics in T20 cricket
+are recorded ball by ball, but raw scorecards are hard to read at scale.
+This project builds a complete, reproducible machine learning pipeline
+on public Indian Premier League (IPL) data covering 2008 to 2026:
+295,732 deliveries from 1,243 matches. The deliveries are cleaned and
+aggregated into 1,320 batter-seasons (batters who faced at least 60
+balls in a season). Exploratory analysis studies run distributions,
+strike rates, feature correlations and team-level patterns. A binary
+target marks a season as high-performing when its runs exceed the median
+of 236, and five classifiers (Logistic Regression, Decision Tree, Random
+Forest, k-Nearest Neighbours and Support Vector Machine) are trained on
+rate-based features only, with total runs excluded to avoid target
+leakage. The Support Vector Machine performs best, with 83.3% test
+accuracy, an F1 score of 0.838 and 81.7% five-fold cross-validated
+accuracy. Permutation importance shows that balls faced per innings and
+batting average are the strongest signals, while the team a player
+belongs to matters little. Finally, KMeans clustering (k = 4) on career
+statistics separates batters into four interpretable roles: anchors,
+power hitters, slow accumulators and middle or lower order
+batters.</strong></p>
+<p class="abs"><strong><em>Index Terms</em>—sports analytics, cricket, Indian
+Premier League, machine learning, classification, support vector
+machine, KMeans clustering, exploratory data analysis.</strong></p>
+<h2 id="s1">I. Introduction</h2>
+<p>Cricket is one of the most data-rich team sports. Every delivery
+records who batted, who bowled, how many runs were scored, and whether a
+wicket fell. The Indian Premier League (IPL), a Twenty20 (T20) franchise
+competition held every year since 2008, has produced well over a
+thousand matches of such data. Teams, analysts and fans use these
+numbers to judge players, plan auctions and pick line-ups, yet simple
+totals such as career runs hide <em>how</em> a player bats.</p>
+<p>This project asks two questions. First, can a batter's style,
+described only by rate statistics such as strike rate, average and
+dot-ball percentage, predict whether he will have a high-scoring season?
+Second, without any labels, do batters fall into natural groups that
+match the roles cricket experts already talk about? To answer them we
+follow a standard data science workflow: data collection, cleaning and
+preprocessing, exploratory data analysis (EDA), supervised model
+building, evaluation, and unsupervised clustering.</p>
+<p>The main contributions are: (1) a cleaned batter-season dataset built
+from 2008 to 2026 IPL ball-by-ball records; (2) a fair, leakage-free
+comparison of five classifiers; (3) an explanation of which features
+drive a strong season; and (4) a data-driven grouping of IPL batters
+into four playing roles. All code is in a single Python notebook that
+runs end to end in Google Colab.</p>
+<h2 id="s2">II. Related Work</h2>
+<p>Quantitative cricket analysis has a long history. Lemmer [1] proposed
+combined rate measures to rank bowlers more fairly than a single
+statistic, showing that rates are more informative than raw totals.
+Saikia and Bhattacharjee [2] classified IPL all-rounders into
+performance groups using a Bayesian approach, which motivates our use of
+grouping methods on IPL players. Open ball-by-ball data published by
+Cricsheet [3] has made such studies reproducible.</p>
+<p>On the method side we use well-established algorithms: logistic
+regression [4], decision trees [5], random forests [6], k-nearest
+neighbours [7], support vector machines [8] and k-means clustering [9],
+all through the scikit-learn library [10]. Compared with these earlier
+cricket studies, our work focuses on a newer and larger span of seasons
+(up to 2026) and on comparing several simple classifiers side by
+side.</p>
+<h2 id="s3">III. Data Collection</h2>
+<p>We use the public IPL dataset maintained on GitHub by Ojha [11],
+which is built from Cricsheet [3] scorecards. It needs no login and is
+downloaded directly in the notebook from the repository's raw CSV links.
+It contains two files:</p>
+<blockquote>
+<p>• <strong>Ball_By_Ball_Match_Data.csv</strong>: one row for every
+ball bowled, 295,732 rows and 16 columns (match ID, innings, over, ball
+number, batter, bowler, non-striker, extra type, batter runs, extras,
+total runs, wicket flag, player out, dismissal kind, fielders and
+batting team).</p>
+<p>• <strong>Match_Info.csv</strong>: one row per match, 1,243 rows and
+14 columns (teams, date, toss winner and decision, result, winner, venue
+and others).</p>
+</blockquote>
+<p>The two tables are linked by the match identifier (ID in the ball
+table and match_number in the match table). The data covers every IPL
+season from 2008 to 2026.</p>
+<table><caption><b>TABLE I</b><br>Key columns used</caption>
+
+<thead>
+<tr class="header">
+<th><strong>Column</strong></th>
+<th><strong>Meaning</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ID / match_number</td>
+<td>Unique match id linking both tables</td>
+</tr>
+<tr class="even">
+<td>Batter</td>
+<td>Player facing the ball</td>
+</tr>
+<tr class="odd">
+<td>BatsmanRun</td>
+<td>Runs scored off the bat</td>
+</tr>
+<tr class="even">
+<td>ExtraType</td>
+<td>Wide, no-ball, bye etc. (blank if none)</td>
+</tr>
+<tr class="odd">
+<td>PlayerOut</td>
+<td>Batter dismissed on that ball</td>
+</tr>
+<tr class="even">
+<td>BattingTeam</td>
+<td>Team that was batting</td>
+</tr>
+<tr class="odd">
+<td>match_date, winner</td>
+<td>Season year and match result</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s4">IV. Data Cleaning and Preprocessing</h2>
+<h3>A. Missing Values and Duplicates</h3>
+<p>Neither table has duplicate rows. The ball table has many empty
+cells, but only in four columns: ExtraType (279,505 empty), PlayerOut
+and Kind (281,027 each) and FieldersInvolved (285,011). These blanks are
+<em>meaningful</em>: most balls are simply not extras or wickets. We
+therefore fill ExtraType and PlayerOut with the value "none" instead of
+deleting rows, so no real delivery is lost.</p>
+<h3>B. Consistent Team Names</h3>
+<p>Several franchises changed name over the years. We map Delhi
+Daredevils to Delhi Capitals, Kings XI Punjab to Punjab Kings, Royal
+Challengers Bangalore to Royal Challengers Bengaluru, and Rising Pune
+Supergiants to Rising Pune Supergiant, so each team is counted once. The
+season year is taken from the match date and joined onto every ball.</p>
+<h3>C. Feature Engineering</h3>
+<p>Single deliveries are too detailed to model, so we aggregate them
+into one row per batter per season. Wides are not legal balls faced by
+the batter, so they are excluded when counting balls. For each
+batter-season we sum runs, legal balls faced, fours, sixes, dot balls,
+dismissals and innings, and record the team he batted for most often. To
+remove tiny samples we keep only seasons with at least 60 balls faced,
+which leaves <strong>1,320 batter-seasons</strong> from 320 different
+batters and 15 teams. From these counts we derive six rate features. Let
+R be runs, B legal balls faced, D dismissals, I innings, N4 and N6 the
+number of fours and sixes, and N0 the number of dot balls. Then</p>
+<p class="eq"><span><em>SR = 100 · R / B, Avg = R / max(D, 1)</em></span><span class="no">(1)</span></p>
+<p class="eq"><span><em>Bnd% = 100 · (N<sub>4</sub> + N<sub>6</sub>) / B, Dot% = 100 ·
+N<sub>0</sub> / B</em></span><span class="no">(2)</span></p>
+<p class="eq"><span><em>SixRatio = N<sub>6</sub> / max(N<sub>4</sub> + N<sub>6</sub>, 1),
+BPI = B / I</em></span><span class="no">(3)</span></p>
+<p>where SR is strike rate, Avg is batting average, Bnd% and Dot% are
+the boundary and dot-ball percentages, and BPI is balls per innings. A
+zero denominator is replaced by 1 so that batters who were never
+dismissed still get a value.</p>
+<h3>D. Target Variable</h3>
+<p class="eq"><span><em>y = 1 if R &gt; median(R) = 236, otherwise y = 0</em></span><span class="no">(4)</span></p>
+<p>A season is labelled <strong>high_performer = 1</strong> if its runs
+are above the median of all regular batters (236 runs), and 0 otherwise.
+Using the median gives two balanced classes (658 high performers and 662
+regular seasons). Total runs are <em>not</em> given to the models,
+because the label is defined from runs and including it would make the
+task trivial (target leakage). The models must instead predict a big
+season from how the player bats.</p>
+<h3>E. Encoding, Splitting and Scaling</h3>
+<p>The team name is converted to a number with label encoding. The final
+feature set has seven inputs: strike rate, average, boundary %, dot %,
+six ratio, balls per innings and encoded team. The data is split 80/20
+into 1,056 training and 264 test rows, stratified so both parts keep the
+50/50 class balance, with a fixed random seed of 42. Features are
+standardised to mean 0 and standard deviation 1 with the z-score</p>
+<p class="eq"><span><em>z = (x − μ) / σ</em></span><span class="no">(5)</span></p>
+<p>where μ and σ are the mean and standard deviation of each feature.
+The scaler is fitted on the training set only and then applied to the
+test set, so no information leaks from the test data.</p>
+<h2 id="s5">V. Exploratory Data Analysis</h2>
+<p>Before modelling we explored the cleaned data with five charts.</p>
+
+<p>Fig. 1 shows that a small group of long-serving top-order batters
+score far more runs than everyone else. Consistency over many seasons,
+not one big year, is what builds a career tally.</p>
+
+<p>In Fig. 2 strike rates are roughly bell-shaped around a mean of about
+135, with a right tail of aggressive hitters above 160.</p>
+
+<p>The heatmap in Fig. 3 shows that strike rate and boundary % move
+almost together (r = 0.90), so they carry nearly the same information.
+Dot-ball % pulls strike rate down (r = −0.53). Among the features, balls
+per innings has the strongest link with the target (r = 0.54), ahead of
+average (0.38) and strike rate (0.29).</p>
+
+<p>Fig. 4 compares batting depth across teams. The medians are fairly
+close, which already hints that the team a player belongs to is not a
+strong predictor of a big season.</p>
+
+<p>Fig. 5 shows team success. Mumbai Indians, Chennai Super Kings and
+Kolkata Knight Riders have won the most matches, partly because they
+have played every season since 2008.</p>
+<h2 id="s6">VI. Methodology and Models</h2>
+<p>We treat the task as binary classification: given a batter-season's
+seven features, predict whether it is a high-performing season. Five
+classic classifiers are trained on the same scaled training data, so the
+comparison is fair. Each is explained below in simple terms.</p>
+<h3>A. Logistic Regression</h3>
+<p>Logistic regression [4] multiplies each feature by a learned weight,
+adds them up, and passes the total through an S-shaped (sigmoid) curve
+to give a probability between 0 and 1. If the probability is above 0.5
+the season is called high-performing:</p>
+<p class="eq"><span><em>p(y = 1 | x) = 1 / (1 + e<sup>−(wᵀx + b)</sup>)</em></span><span class="no">(6)</span></p>
+<p>where x is the feature vector, w the learned weights and b the bias.
+The weights are found by minimising the log-loss on the training data.
+The model draws a straight-line boundary between the two classes. We use
+max_iter = 1000.</p>
+<h3>B. Decision Tree</h3>
+<p>A decision tree [5] asks a series of yes/no questions, such as "is
+balls per innings greater than 17?", and follows the answers down to a
+leaf that gives the class. At each node it picks the question that makes
+the two resulting groups as pure as possible, measured by the Gini
+impurity</p>
+<p class="eq"><span><em>G = 1 − Σ<sub>k</sub> p<sub>k</sub><sup>2</sup></em></span><span class="no">(7)</span></p>
+<p>where pk is the share of the node's samples in class k; G = 0 means
+the node holds only one class. A tree is easy to read but can memorise
+the training data, so we limit its depth to 5.</p>
+<h3>C. Random Forest</h3>
+<p>A random forest [6] builds many decision trees (200 here), each on a
+random sample of rows and features, and lets them vote. Averaging many
+different trees reduces the mistakes any single tree makes. The
+prediction is the majority vote of the T trees:</p>
+<p class="eq"><span><em>ŷ = mode{ h<sub>1</sub>(x), h<sub>2</sub>(x), …, h<sub>T</sub>(x)
+}, T = 200</em></span><span class="no">(8)</span></p>
+<h3>D. k-Nearest Neighbours (KNN)</h3>
+<p>KNN [7] stores the training data. To classify a new season it finds
+the 7 most similar seasons and takes the majority label. Similarity is
+measured by the Euclidean distance between two feature vectors:</p>
+<p class="eq"><span><em>d(x, x′) = √( Σ<sub>j=1</sub><sup>n</sup> (x<sub>j</sub> −
+x′<sub>j</sub>)<sup>2</sup> )</em></span><span class="no">(9)</span></p>
+<p>Scaling matters here, because otherwise large-valued features such as
+strike rate would dominate the distance.</p>
+<h3>E. Support Vector Machine (SVM)</h3>
+<p>An SVM [8] looks for the boundary that leaves the widest possible gap
+(margin) between the two classes. With the radial basis function (RBF)
+kernel used here, it can bend this boundary into a curve, which lets it
+capture non-linear patterns while still being robust to noise. Training
+solves the soft-margin problem</p>
+<p class="eq"><span><em>min ½‖w‖<sup>2</sup> + C Σ<sub>i</sub> ξ<sub>i</sub> s.t.
+y<sub>i</sub>(wᵀx<sub>i</sub> + b) ≥ 1 − ξ<sub>i</sub></em></span><span class="no">(10)</span></p>
+<p>where the labels are coded as ±1, the margin width is 2/‖w‖, the
+slack variables ξ allow a few mistakes and C (default 1) sets how
+strongly they are penalised. With the RBF kernel K, a new point is
+classified by</p>
+<p class="eq"><span><em>f(x) = sign( Σ<sub>i</sub> α<sub>i</sub> y<sub>i</sub>
+K(x<sub>i</sub>, x) + b )</em></span><span class="no">(11)</span></p>
+<p class="eq"><span><em>K(x<sub>i</sub>, x) = exp(−γ‖x<sub>i</sub> − x‖<sup>2</sup>)</em></span><span class="no">(12)</span></p>
+<p>where the weights α are non-zero only for the support vectors (the
+training points closest to the boundary) and γ controls how curved the
+boundary can be.</p>
+<h3>F. Evaluation Metrics</h3>
+<p>Each model is scored on the held-out test set with:
+<strong>accuracy</strong> (share of all predictions that are correct);
+<strong>precision</strong> (of the seasons we called high-performing,
+how many really were); <strong>recall</strong> (of the real
+high-performing seasons, how many we found); and <strong>F1
+score</strong> (the harmonic mean of precision and recall). We also
+report <strong>5-fold cross-validated accuracy</strong> on the training
+set, which trains and tests the model five times on different splits to
+check that the result is stable. With TP, TN, FP and FN the counts of
+true positives, true negatives, false positives and false negatives:</p>
+<p class="eq"><span><em>Accuracy = (TP + TN) / (TP + TN + FP + FN)</em></span><span class="no">(13)</span></p>
+<p class="eq"><span><em>Precision = TP / (TP + FP)</em></span><span class="no">(14)</span></p>
+<p class="eq"><span><em>Recall = TP / (TP + FN)</em></span><span class="no">(15)</span></p>
+<p class="eq"><span><em>F1 = 2 · Precision · Recall / (Precision + Recall)</em></span><span class="no">(16)</span></p>
+<h3>G. Feature Importance</h3>
+<p>To see which inputs matter we use permutation importance on the best
+model: each feature is shuffled in turn and the drop in test accuracy is
+measured. A bigger drop means a more important feature:</p>
+<p class="eq"><span><em>I<sub>j</sub> = A − (1/K) Σ<sub>k=1</sub><sup>K</sup>
+A<sub>j,k</sub></em></span><span class="no">(17)</span></p>
+<p>where A is the original test accuracy and A(j,k) is the accuracy
+after the k-th shuffle of feature j, with K = 15 repeats. We compare it
+with the random forest's built-in importance scores.</p>
+<h2 id="s7">VII. Results</h2>
+<p>Table II compares the five models, sorted by F1 score.</p>
+<table><caption><b>TABLE II</b><br>Model comparison on the test set (264 seasons)</caption>
+
+<thead>
+<tr class="header">
+<th><strong>Model</strong></th>
+<th><strong>Acc.</strong></th>
+<th><strong>Prec.</strong></th>
+<th><strong>Recall</strong></th>
+<th><strong>F1</strong></th>
+<th><strong>CV Acc.</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>SVM</strong></td>
+<td><strong>0.833</strong></td>
+<td><strong>0.814</strong></td>
+<td><strong>0.864</strong></td>
+<td><strong>0.838</strong></td>
+<td><strong>0.817</strong></td>
+</tr>
+<tr class="even">
+<td>Logistic Regression</td>
+<td>0.818</td>
+<td>0.809</td>
+<td>0.833</td>
+<td>0.821</td>
+<td>0.804</td>
+</tr>
+<tr class="odd">
+<td>Random Forest</td>
+<td>0.814</td>
+<td>0.799</td>
+<td>0.841</td>
+<td>0.819</td>
+<td>0.811</td>
+</tr>
+<tr class="even">
+<td>Decision Tree</td>
+<td>0.795</td>
+<td>0.753</td>
+<td>0.879</td>
+<td>0.811</td>
+<td>0.811</td>
+</tr>
+<tr class="odd">
+<td>KNN</td>
+<td>0.773</td>
+<td>0.731</td>
+<td>0.864</td>
+<td>0.792</td>
+<td>0.788</td>
+</tr>
+</tbody>
+</table>
+<p>All five models beat the 50% baseline of random guessing by a wide
+margin, scoring between 77.3% and 83.3% accuracy. The <strong>SVM is the
+best model</strong>, with 83.3% accuracy, 81.4% precision, 86.4% recall,
+an F1 score of 0.838 and 81.7% cross-validated accuracy. Logistic
+regression (81.8%) and random forest (81.4%) are close behind. The
+decision tree has the highest recall (87.9%) but lower precision,
+meaning it flags too many seasons as high-performing. KNN is the weakest
+model. The small gap between test and cross-validated accuracy for every
+model suggests no serious overfitting.</p>
+
+<p>Fig. 6 shows the same accuracy figures as a bar chart.</p>
+
+<p>The confusion matrix in Fig. 7 shows how the SVM's errors are spread.
+Of 132 real high-performing seasons, 114 were caught and 18 were missed.
+Of 132 regular seasons, 106 were correctly identified and 26 were
+wrongly flagged as high-performing. The errors are fairly balanced, with
+slightly more false alarms than misses.</p>
+
+<p>Both importance methods in Fig. 8 agree: <strong>balls per
+innings</strong> and <strong>batting average</strong> are the most
+important features, while the encoded <strong>team</strong> is near the
+bottom. In other words, how long a batter stays at the crease and how
+consistently he scores matter far more than which franchise he plays
+for.</p>
+<h2 id="s8">VIII. Player Clustering</h2>
+<p>Classification needs labels; clustering does not. To find natural
+batting styles we aggregate each batter's whole career, keep batters
+with at least 500 career balls (131 players), and run KMeans [9] on five
+standardised features: strike rate, average, boundary %, dot % and balls
+per innings. KMeans places k centre points and repeatedly assigns each
+player to the nearest centre (Euclidean distance, Eq. 9), then moves the
+centres to the middle of their groups, until nothing changes. This
+minimises the within-cluster sum of squares (WCSS), also called
+inertia:</p>
+<p class="eq"><span><em>J = Σ<sub>k=1</sub><sup>K</sup> Σ<sub>x ∈ Ck</sub> ‖x −
+μ<sub>k</sub>‖<sup>2</sup></em></span><span class="no">(18)</span></p>
+<p>where Ck is the set of players in cluster k and μk is its centre.</p>
+
+<p>To choose k we use the elbow method (Fig. 9), which plots J from (18)
+against k. Inertia always falls as k grows, but the gain flattens around
+k = 4, so we use four clusters. Each cluster is then named from its
+average statistics (Table III).</p>
+<table><caption><b>TABLE III</b><br>Average career profile of each kmeans cluster (N = players, SR = strike rate, B/Inn = balls per innings)</caption>
+
+<thead>
+<tr class="header">
+<th><strong>Cluster</strong></th>
+<th><strong>n</strong></th>
+<th><strong>SR</strong></th>
+<th><strong>Avg</strong></th>
+<th><strong>Bnd %</strong></th>
+<th><strong>Dot %</strong></th>
+<th><strong>B/inn</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Anchors</td>
+<td>39</td>
+<td>140.7</td>
+<td>39.2</td>
+<td>18.7</td>
+<td>34.6</td>
+<td>22.5</td>
+</tr>
+<tr class="even">
+<td>Power hitters</td>
+<td>17</td>
+<td>163.5</td>
+<td>31.6</td>
+<td>24.7</td>
+<td>35.8</td>
+<td>16.2</td>
+</tr>
+<tr class="odd">
+<td>Slow accumulators</td>
+<td>38</td>
+<td>124.2</td>
+<td>28.7</td>
+<td>16.4</td>
+<td>40.3</td>
+<td>19.5</td>
+</tr>
+<tr class="even">
+<td>Middle/lower order</td>
+<td>37</td>
+<td>137.1</td>
+<td>26.9</td>
+<td>17.0</td>
+<td>34.2</td>
+<td>14.3</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>• <strong>Anchors</strong> bat longest (22.5 balls per innings) with
+the best average (39.2), and score the most career runs. Examples
+include Kohli, Warner and Rahul.</p>
+<p>• <strong>Power hitters / finishers</strong> have by far the highest
+strike rate (163.5) and hit a boundary on about a quarter of their
+balls.</p>
+<p>• <strong>Slow accumulators</strong> stay in reasonably long but
+score slowly, with the lowest strike rate (124.2) and the most dot balls
+(40.3%).</p>
+<p>• <strong>Middle / lower order</strong> batters have the shortest
+innings (14.3 balls) and lowest average, matching their role of batting
+late with few overs left.</p>
+</blockquote>
+
+<p>Fig. 10 projects the five features down to two with principal
+component analysis (PCA) so the clusters can be seen. Players close
+together bat in a similar style, and the four groups separate
+clearly.</p>
+<h2 id="s9">IX. Discussion</h2>
+<p>The results tell a consistent story. Correlation, both importance
+methods and the clustering all point to time at the crease as the key
+driver of a big IPL season. A batter who faces many balls per innings,
+usually an opener or number three, simply gets more chances to score.
+Strike rate on its own is not enough: a fast scorer who gets out early
+still ends up with a modest season. This also explains why the four
+clusters differ most in balls per innings and strike rate.</p>
+<p>Team membership adds very little. Even though some franchises win far
+more matches (Fig. 5), individual batting style predicts a big season
+much better than the team. The SVM most likely wins because the boundary
+between high and regular seasons is slightly curved, which its RBF
+kernel can follow, while logistic regression is limited to a straight
+line. However, the gap between the top three models is only about two
+percentage points, so any of them would be a reasonable choice.</p>
+<p>The study has limitations. It covers batting only, not bowling or
+fielding. The target uses a fixed median cut-off, so a season of 230
+runs and one of 240 runs fall into different classes. Balls per innings
+is partly a result of batting position, which the data does not record
+directly. The models also ignore pitch, venue and opposition
+strength.</p>
+<h2 id="s10">X. Conclusion and Future Work</h2>
+<p>We built a complete machine learning pipeline on real IPL
+ball-by-ball data from 2008 to 2026. The raw data was cleaned
+(meaningful blanks filled, renamed teams merged, wides excluded),
+aggregated into 1,320 batter-seasons, and explored with five charts.
+Five classifiers were trained to predict a high-performing season from
+rate statistics only. The SVM performed best with 83.3% accuracy and an
+F1 score of 0.838, with logistic regression and random forest close
+behind. Feature importance showed that balls per innings and average
+matter most, and KMeans clustering revealed four clear batting roles:
+anchors, power hitters, slow accumulators and middle or lower order
+batters.</p>
+<p>Future work could add bowling and fielding statistics, predict next
+season's performance from past seasons, include venue, opposition and
+batting position, and tune model hyper-parameters with a grid
+search.</p>
+<h2 id="refs">References</h2>
+<p>[1]  H. H. Lemmer, "The combined bowling rate as a measure of bowling
+performance in cricket," <em>South African Journal for Research in
+Sport, Physical Education and Recreation</em>, vol. 24, no. 2, pp.
+37–44, 2002.</p>
+<p>[2]  H. Saikia and D. Bhattacharjee, "On classification of
+all-rounders of the Indian Premier League (IPL): A Bayesian approach,"
+<em>Vikalpa</em>, vol. 36, no. 4, pp. 51–66, 2011.</p>
+<p>[3]  Cricsheet, "Freely-available structured data for cricket."
+[Online]. Available: https://cricsheet.org</p>
+<p>[4]  D. R. Cox, "The regression analysis of binary sequences,"
+<em>Journal of the Royal Statistical Society: Series B</em>, vol. 20,
+no. 2, pp. 215–242, 1958.</p>
+<p>[5]  J. R. Quinlan, "Induction of decision trees," <em>Machine
+Learning</em>, vol. 1, no. 1, pp. 81–106, 1986.</p>
+<p>[6]  L. Breiman, "Random forests," <em>Machine Learning</em>, vol.
+45, no. 1, pp. 5–32, 2001.</p>
+<p>[7]  T. Cover and P. Hart, "Nearest neighbor pattern classification,"
+<em>IEEE Transactions on Information Theory</em>, vol. 13, no. 1, pp.
+21–27, 1967.</p>
+<p>[8]  C. Cortes and V. Vapnik, "Support-vector networks," <em>Machine
+Learning</em>, vol. 20, no. 3, pp. 273–297, 1995.</p>
+<p>[9]  S. Lloyd, "Least squares quantization in PCM," <em>IEEE
+Transactions on Information Theory</em>, vol. 28, no. 2, pp. 129–137,
+1982.</p>
+<p>[10]  F. Pedregosa <em>et al.</em>, "Scikit-learn: Machine learning
+in Python," <em>Journal of Machine Learning Research</em>, vol. 12, pp.
+2825–2830, 2011.</p>
+<p>[11]  R. Ojha, "IPL-DATASET: Ball-by-ball and match data of the
+Indian Premier League," GitHub repository. [Online]. Available:
+<a href="https://github.com/ritesh-ojha/IPL-DATASET">https://github.com/ritesh-ojha/IPL-DATASET</a></p>
+<p>[12]  W. McKinney, "Data structures for statistical computing in
+Python," in <em>Proc. 9th Python in Science Conf.</em>, 2010, pp.
+56–61.</p>
+<p>[13]  J. D. Hunter, "Matplotlib: A 2D graphics environment,"
+<em>Computing in Science &amp; Engineering</em>, vol. 9, no. 3, pp.
+90–95, 2007.</p>
+<p>[14]  M. L. Waskom, "seaborn: statistical data visualization,"
+<em>Journal of Open Source Software</em>, vol. 6, no. 60, p. 3021,
+2021.</p>
+</div>
+<footer>Group 14 · AI Foundations, Lovely Professional University · <a href="index.html">Open the interactive dashboard</a></footer>
+</body></html>
